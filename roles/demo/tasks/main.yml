@@ -41,6 +41,7 @@
     - create_app.yml
     - configure_mail_sink.yml
     - manage_credential_type.yml
+    - configure_pricefixer.yml
     - create_runtemplate.yml
     - manage_job.yml
     - manage_topic.yml

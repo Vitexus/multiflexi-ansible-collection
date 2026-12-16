@@ -1,0 +1,18 @@
+---
+# Price Fixer needs a goods group and a supplier in the target AbraFlexi company.
+- name: Check whether the Price Fixer init tool is installed
+  ansible.builtin.stat:
+    path: /usr/bin/abraflexi-pricefixer-init
+  register: demo_pricefixer_init
+
+- name: Prepare the AbraFlexi company for Price Fixer
+  ansible.builtin.command: abraflexi-pricefixer-init
+  environment:
+    ABRAFLEXI_URL: "{{ demo_abraflexi_url }}"
+    ABRAFLEXI_LOGIN: "{{ demo_abraflexi_login }}"
+    ABRAFLEXI_PASSWORD: "{{ demo_abraflexi_password }}"
+    ABRAFLEXI_COMPANY: "{{ demo_abraflexi_company }}"
+    EASE_LOGGER: console
+  register: demo_pricefixer_result
+  changed_when: "'was created' in demo_pricefixer_result.stdout"
+  when: demo_pricefixer_init.stat.exists

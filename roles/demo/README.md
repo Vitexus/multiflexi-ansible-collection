@@ -53,6 +53,7 @@ The role uses default values but can be customized:
 - `demo_abraflexi_url`, `demo_abraflexi_login`, `demo_abraflexi_password`, `demo_abraflexi_company`: AbraFlexi demo server access
 - `demo_abraflexi_interval`: RunTemplate interval code for activated AbraFlexi apps (default: `d`)
 - `demo_mail_sink_enabled`: install the local mail sink and block outbound SMTP (default: true). When false, apps requiring Mail stay inactive.
+- Price Fixer: the role runs `abraflexi-pricefixer-init`, which creates the goods group `SADA` and the supplier `PRICEFIXER` in the demo company when missing.
 - `demo_unscheduled_app_uuids`: AbraFlexi apps left inactive because a scheduled run cannot succeed (they need a document ID, own configuration, or their package is broken)
 - `demo_mail_from`: sender address of the Mail credential
 
