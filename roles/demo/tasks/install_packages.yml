@@ -7,7 +7,7 @@
 
 - name: Apply package skiplist
   ansible.builtin.set_fact:
-    multiflexi_packages_to_install: "{{ multiflexi_packages_discovered.stdout_lines | difference(demo_package_skiplist) | sort }}"
+    multiflexi_packages_to_install: "{{ multiflexi_packages_discovered.stdout_lines | difference(demo_package_skiplist) | reject('search', '-dbgsym$') | sort }}"
 
 - name: Install all available MultiFlexi packages
   ansible.builtin.apt:

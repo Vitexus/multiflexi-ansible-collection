@@ -7,12 +7,18 @@ demo_package_skiplist:
   - multiflexi-pgsql
   - multiflexi-sqlite
   - multiflexi-podman
+  # Legacy web UI: conflicts with multiflexi-web5 installed by multiflexi_server
+  - multiflexi-web
   # Blocked or unsuitable for automated demo installs
   - multiflexi-pohoda-client-config
   - php-vitexsoftware-multiflexi-core
   - php-vitexsoftware-multiflexi-core-dev
   - php-vitexsoftware-multiflexi-server
   - php-vitexsoftware-multiflexi-server-dev
+  # Alternative MCP server packaging; conflicts with multiflexi-mcp-server
+  - mcp-server-multiflexi
+  - mcprack-mcp-server-multiflexi
+  - python3-multiflexi-mcp-server  # outdated, broken by multiflexi-mcp-server
   # Regional / alternate distribution bundles
   - multiflexi-eu
   - multiflexi-eu-sqlite
@@ -24,3 +30,39 @@ demo_package_skiplist:
   - multiflexi-zabbix-selenium
   - multiflexi-abraflexi-client-check
   
+
+# Public AbraFlexi demo server used by all AbraFlexi apps.
+# It is shared with everybody and some apps write to it.
+demo_abraflexi_url: https://demo.flexibee.eu:5434
+demo_abraflexi_login: winstrom
+demo_abraflexi_password: winstrom  # noqa: no-log-password - published demo password
+demo_abraflexi_company: demo
+# RunTemplate interval code (h = hourly, d = daily, w = weekly)
+demo_abraflexi_interval: d
+
+# Local-only Postfix catch-all plus a firewall block: no e-mail leaves the host.
+demo_mail_sink_enabled: true
+demo_mail_from: demo@demo.multiflexi.eu
+demo_postfix_settings:
+  inet_interfaces: loopback-only
+  mydestination: "$myhostname, localhost.$mydomain, localhost"
+  mynetworks_style: host
+  relayhost: ""
+  default_transport: "error:demo host does not send mail"
+  relay_transport: "error:demo host does not send mail"
+  virtual_alias_maps: "regexp:/etc/postfix/demo_catchall"
+  home_mailbox: "Maildir/"
+  smtpd_tls_security_level: none
+
+# AbraFlexi apps that fail on every scheduled run: they need a document or item ID,
+# their own configuration, or ship a broken package. Run them manually.
+demo_unscheduled_app_uuids:
+  - fecc7f19-a7a7-4e57-ba09-cafcfeb80829  # Contract to Liabilities
+  - c2feac3d-1351-48d3-a019-ecd0b102ef87  # Payment Receipt Confirmation
+  - fa4a70bd-c3fe-4c35-8c01-e37ee3ef381a  # Payment Sent Confirmation
+  - d29b632f-6d07-4261-8cb4-58b567dab378  # Invoice Receipt Confirmation
+  - a7e3d1f2-4c89-4b5a-b8e6-9f2c3d4e5f60  # Bank Payment Receipt Notification
+  - d5a8e1c7-3f92-4b6a-8c04-91e7b2f6a350  # Paid Invoice Dispatch
+  - a60bfd12-565b-421d-abd8-2d48c312c293  # Send Document
+  - 7ab29f25-2d7d-45c0-8f26-88af2cbee3d8  # Recalculate Bundles for Item
+  - 32766631-8aa3-4b30-9884-1b1a94f95332  # AbraFlexi Contractor

@@ -44,6 +44,15 @@ options:
             - The credential type ID.
         required: false
         type: int
+    fields:
+        description:
+            - Values of credential fields, keyed by field keyword (e.g. C(ABRAFLEXI_URL)).
+            - Only used with I(state=present).
+            - Secret fields cannot be read back, so they are written on every run when any change
+              is made or the field is unset. A change of a secret value alone is applied, but not
+              reported as changed.
+        required: false
+        type: dict
     multiflexi_cli:
         description:
             - Path to multiflexi-cli binary (default: multiflexi-cli in PATH).
@@ -88,6 +97,10 @@ credential:
     returned: always
 """
 
+MASKED_SET = '\u2022' * 8
+MASKED_EMPTY = '(not set)'
+
+
 def run_cli(module, args):
     cli = module.params.get('multiflexi_cli', 'multiflexi-cli')
     cmd = [cli] + args + ['--verbose', '--format', 'json']
@@ -118,12 +131,36 @@ def find_existing_credential(module):
             # List all credentials and find by name
             res = run_cli(module, ['credential:list'])
             if isinstance(res, list):
+                company_id = module.params.get('company_id')
                 for cred in res:
-                    if cred.get('name') == module.params['name']:
-                        return cred
+                    if cred.get('name') != module.params['name']:
+                        continue
+                    if company_id and str(cred.get('company_id')) != str(company_id):
+                        continue
+                    return cred
         except Exception:
             return None
     return None
+
+def field_args(fields):
+    args = []
+    for keyword, value in fields.items():
+        args += ['--field', '{0}:{1}'.format(keyword, value)]
+    return args
+
+
+def diff_fields(current, fields):
+    """Return (changed, has_secret) comparing wanted fields with redacted stored data."""
+    changed = False
+    has_secret = False
+    for keyword, value in fields.items():
+        stored = current.get(keyword)
+        if stored == MASKED_SET:
+            has_secret = True
+        elif stored is None or stored == MASKED_EMPTY or str(stored) != str(value):
+            changed = True
+    return changed, has_secret
+
 
 def run_module():
     module_args = dict(
@@ -132,6 +169,7 @@ def run_module():
         name=dict(type='str', required=False),
         company_id=dict(type='int', required=False),
         credential_type_id=dict(type='int', required=False),
+        fields=dict(type='dict', required=False, no_log=True),
         multiflexi_cli=dict(type='str', required=False, default='multiflexi-cli'),
     )
 
@@ -181,6 +219,13 @@ def run_module():
             run_cli(module, create_args)
             # Find the newly created credential
             cred = find_existing_credential(module)
+            if module.params.get('fields'):
+                if not cred:
+                    module.fail_json(msg="Credential was created but cannot be found to set its fields")
+                run_cli(module, ['credential:update', '--id', str(cred['id']),
+                                 '--credential-type-id', str(module.params['credential_type_id'])]
+                        + field_args(module.params['fields']))
+                cred = run_cli(module, ['credential:get', '--id', str(cred['id'])])
             result['changed'] = True
             result['credential'] = cred
             module.exit_json(**result)
@@ -191,14 +236,27 @@ def run_module():
             
             for field, cli_arg in [('name', '--name'), ('company_id', '--company-id'), ('credential_type_id', '--credential-type-id')]:
                 val = module.params.get(field)
-                if val is not None and str(val) != str(cred.get(field.replace('_', '-').replace('credential-type-id', 'credential_type_id') if field == 'credential_type_id' else field, '')):
+                if val is not None and str(val) != str(cred.get(field, '')):
                     update_args += [cli_arg, str(val)]
                     changed = True
-            
-            if not changed:
+
+            fields = module.params.get('fields') or {}
+            write = changed
+            if fields:
+                current = run_cli(module, ['credential:get', '--id', str(cred['id'])])
+                fields_changed, has_secret = diff_fields(current, fields)
+                changed = changed or fields_changed
+                write = changed or has_secret
+                if write:
+                    if '--credential-type-id' not in update_args:
+                        type_id = module.params.get('credential_type_id') or cred.get('credential_type_id')
+                        update_args += ['--credential-type-id', str(type_id)]
+                    update_args += field_args(fields)
+
+            if not write:
                 result['credential'] = cred
                 module.exit_json(**result)
-            
+
             if module.check_mode:
                 result['changed'] = True
                 result['credential'] = cred
@@ -207,7 +265,7 @@ def run_module():
             run_cli(module, update_args)
             # Fetch latest
             latest = run_cli(module, ['credential:get', '--id', str(cred['id'])])
-            result['changed'] = True
+            result['changed'] = changed
             result['credential'] = latest
             module.exit_json(**result)
     

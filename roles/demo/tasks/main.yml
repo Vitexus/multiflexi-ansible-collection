@@ -33,14 +33,16 @@
 
 - name: Include tasks from the demo role
   ansible.builtin.include_tasks: "{{ item }}"
+  when: item != 'configure_mail_sink.yml' or demo_mail_sink_enabled | bool
   loop:
     - create_user.yml
     - create_company.yml
     - configure_demo_access.yml
     - create_app.yml
+    - configure_mail_sink.yml
+    - manage_credential_type.yml
     - create_runtemplate.yml
     - manage_job.yml
-    - manage_credential_type.yml
     - manage_topic.yml
   tags: demo_tasks
 - name: Final message

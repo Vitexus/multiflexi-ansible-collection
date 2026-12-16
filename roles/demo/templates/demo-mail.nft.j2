@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+# Separate table: never flushes rules owned by Docker or others.
+table inet demo_mail_sink
+delete table inet demo_mail_sink
+table inet demo_mail_sink {
+    chain output {
+        type filter hook output priority 0; policy accept;
+        oifname != "lo" tcp dport { 25, 465, 587, 2525 } reject
+    }
+    chain forward {
+        type filter hook forward priority 0; policy accept;
+        tcp dport { 25, 465, 587, 2525 } reject
+    }
+}

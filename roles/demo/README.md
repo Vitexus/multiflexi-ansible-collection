@@ -12,6 +12,12 @@ The demo role:
 5. Creates a sample application configuration
 6. Creates a run template for automated execution
 7. Schedules a job
+8. Connects AbraFlexi applications to the public `demo.flexibee.eu` server and activates those that need only AbraFlexi and Mail
+9. Keeps all e-mail on the host (local-only Postfix catch-all and outbound SMTP block)
+
+> **Warning:** `demo.flexibee.eu` is shared with everybody and some applications write to it. Never point the role at real data.
+
+Caught e-mail is stored in `/home/demomail/Maildir`.
 
 The package installation step mirrors the logic from the `multiflexi-all` project: it runs `apt-cache search multiflexi` and excludes the following packages:
 
@@ -20,6 +26,8 @@ The package installation step mirrors the logic from the `multiflexi-all` projec
 **Blocked:** `multiflexi-pohoda-client-config`, `php-vitexsoftware-multiflexi-core`, `php-vitexsoftware-multiflexi-core-dev`, `php-vitexsoftware-multiflexi-server`, `php-vitexsoftware-multiflexi-server-dev`
 
 **Regional bundles:** `multiflexi-eu`
+
+**Alternative MCP server packaging:** `mcp-server-multiflexi`, `mcprack-mcp-server-multiflexi`, `python3-multiflexi-mcp-server` (conflict with `multiflexi-mcp-server`). Debug symbol packages (`*-dbgsym`) are always skipped.
 
 **Conflicting or optional testing stacks:** `multiflexi-docker` (conflicts with `multiflexi-executor-docker`), `multiflexi-zabbix-selenium` (Selenium testing; not installed by default)
 
@@ -41,6 +49,12 @@ The role uses default values but can be customized:
 - `scheduled`: Job scheduling (default: "now")
 - `executor`: Execution engine (default: "native")
 - `demo_disable_csrf_protection`: Disable CSRF token check in MultiFlexi web login, so a stale/shared demo session cannot lock visitors out with "Invalid security token" (default: true)
+
+- `demo_abraflexi_url`, `demo_abraflexi_login`, `demo_abraflexi_password`, `demo_abraflexi_company`: AbraFlexi demo server access
+- `demo_abraflexi_interval`: RunTemplate interval code for activated AbraFlexi apps (default: `d`)
+- `demo_mail_sink_enabled`: install the local mail sink and block outbound SMTP (default: true). When false, apps requiring Mail stay inactive.
+- `demo_unscheduled_app_uuids`: AbraFlexi apps left inactive because a scheduled run cannot succeed (they need a document ID, own configuration, or their package is broken)
+- `demo_mail_from`: sender address of the Mail credential
 
 ## Dependencies
 

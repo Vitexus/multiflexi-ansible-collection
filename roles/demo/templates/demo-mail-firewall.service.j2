@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Block outbound SMTP on the MultiFlexi demo host
+Before=network-pre.target postfix.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/demo-mail.nft
+ExecReload=/usr/sbin/nft -f /etc/demo-mail.nft
+ExecStop=/usr/sbin/nft delete table inet demo_mail_sink
+
+[Install]
+WantedBy=multi-user.target

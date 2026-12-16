@@ -240,7 +240,7 @@ def run_module():
                     if isinstance(credtypes, list):
                         for ct in credtypes:
                             if (str(ct.get('company_id', '')) == str(module.params['company_id']) and
-                                ct.get('class', '') == module.params['class_name']):
+                                ct.get('prototype', ct.get('class', '')) == module.params['class_name']):
                                 existing = ct
                                 break
                 except Exception:

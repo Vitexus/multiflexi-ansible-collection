@@ -1,0 +1,101 @@
+---
+# A public demo must never deliver e-mail: everything lands in a local mailbox.
+- name: Preseed Postfix as a local-only mail system
+  ansible.builtin.debconf:
+    name: postfix
+    question: "{{ item.question }}"
+    value: "{{ item.value }}"
+    vtype: "{{ item.vtype }}"
+  loop:
+    - { question: postfix/main_mailer_type, value: Local only, vtype: select }
+    - { question: postfix/mailname, value: "{{ ansible_facts['fqdn'] }}", vtype: string }
+  become: true
+
+- name: Create the local mail sink user
+  ansible.builtin.user:
+    name: demomail
+    shell: /usr/sbin/nologin
+    create_home: true
+  become: true
+
+# Block outbound SMTP before any MTA is installed, so nothing can slip out.
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+  become: true
+
+- name: Install the outbound SMTP block rules
+  ansible.builtin.template:
+    src: demo-mail.nft.j2
+    dest: /etc/demo-mail.nft
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Reload demo mail firewall
+
+- name: Install the outbound SMTP block service
+  ansible.builtin.template:
+    src: demo-mail-firewall.service.j2
+    dest: /etc/systemd/system/demo-mail-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Reload demo mail firewall
+
+- name: Enable the outbound SMTP block
+  ansible.builtin.systemd_service:
+    name: demo-mail-firewall
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+- name: Install Postfix
+  ansible.builtin.apt:
+    name: postfix
+    state: present
+  become: true
+
+- name: Install the catch-all alias map
+  ansible.builtin.copy:
+    content: "/.*/ demomail@localhost\n"
+    dest: /etc/postfix/demo_catchall
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart postfix
+
+- name: Read current Postfix settings
+  ansible.builtin.command: postconf -h {{ item.key }}
+  loop: "{{ demo_postfix_settings | dict2items }}"
+  register: demo_postconf_current
+  changed_when: false
+  become: true
+
+- name: Configure Postfix as a local catch-all
+  ansible.builtin.command:
+    argv:
+      - postconf
+      - -e
+      - "{{ item.item.key }}={{ item.item.value }}"
+  loop: "{{ demo_postconf_current.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: item.stdout != item.item.value
+  changed_when: true
+  become: true
+  notify: Restart postfix
+
+- name: Enable Postfix
+  ansible.builtin.systemd_service:
+    name: postfix
+    enabled: true
+    state: started
+  become: true
+
+- name: Apply mail configuration now
+  ansible.builtin.meta: flush_handlers

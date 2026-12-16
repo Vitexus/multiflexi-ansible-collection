@@ -298,8 +298,9 @@ def run_module():
                         changed = True
 
             # Prefer app_uuid over app_id if provided
+            # run-template:get may not report app_uuid; the name identifies the template then
             if module.params.get('app_uuid'):
-                if module.params['app_uuid'] != tpl.get('app_uuid'):
+                if tpl.get('app_uuid') and module.params['app_uuid'] != tpl.get('app_uuid'):
                     update_args += ['--app_uuid', module.params['app_uuid']]
                     changed = True
             elif module.params.get('app_id'):
@@ -321,9 +322,10 @@ def run_module():
                 result['runtemplate'] = tpl
                 module.exit_json(**result)
 
-            run_cli(module, update_args)
+            # Credentials first: activation lets the scheduler snapshot the job environment
             if want_credentials(module):
                 assign_credentials(module, tpl['id'])
+            run_cli(module, update_args)
             latest = run_cli(module, ['run-template:get', '--id', str(tpl['id'])])
             result['changed'] = True
             result['runtemplate'] = latest
@@ -331,9 +333,13 @@ def run_module():
         else:
             # Create
             create_args = ['run-template:create']
+            # Activation and scheduling are applied only after credentials are assigned
+            deferred = ['active', 'interv', 'cron'] if want_credentials(module) else []
+            if deferred:
+                create_args += ['--active', '0']
             for field in ['name', 'company_id', 'company', 'active', 'interv', 'cron', 'executor']:
                 val = module.params.get(field)
-                if val is not None:
+                if val is not None and field not in deferred:
                     create_args += [f'--{field}', str(int(val)) if isinstance(val, bool) else str(val)]
 
             # Handle config dictionary
@@ -363,6 +369,13 @@ def run_module():
 
             if tpl_id and want_credentials(module):
                 assign_credentials(module, tpl_id)
+                schedule_args = []
+                for field in deferred:
+                    val = module.params.get(field)
+                    if val is not None:
+                        schedule_args += [f'--{field}', str(int(val)) if isinstance(val, bool) else str(val)]
+                if schedule_args:
+                    run_cli(module, ['run-template:update', '--id', str(tpl_id)] + schedule_args)
 
             if tpl_id:
                 latest = run_cli(module, ['run-template:get', '--id', str(tpl_id)])

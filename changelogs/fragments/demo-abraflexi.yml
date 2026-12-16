@@ -1,0 +1,9 @@
+---
+minor_changes:
+  - credential - new ``fields`` option sets the values of credential fields.
+  - demo role - AbraFlexi apps are wired to the public demo.flexibee.eu server and scheduled.
+  - demo role - local-only Postfix catch-all and outbound SMTP block, so no e-mail leaves the demo host.
+bugfixes:
+  - credential_type - find the existing type by ``prototype`` instead of creating a duplicate on every run.
+  - credential - look up by ``name`` only within the given company.
+  - demo role - skip debug symbol packages and the conflicting mcp-server-multiflexi packaging.
