@@ -228,6 +228,30 @@ def want_credentials(module):
     return module.params.get('auto_credentials') or bool(module.params.get('credential_requirements'))
 
 
+def apply_update_with_credentials(module, tpl, changes):
+    """Update identity, then assign credentials, then activate and schedule.
+
+    Credentials must match the new company/application, and activation lets the
+    scheduler snapshot the job environment, so it comes last.
+    """
+    update = ['run-template:update', '--id', str(tpl['id'])]
+    identity, schedule = [], []
+    for option, value in zip(changes[::2], changes[1::2]):
+        target = schedule if option in ('--active', '--interv', '--cron') else identity
+        target += [option, value]
+    moved = any(option in identity for option in ('--company_id', '--app_id', '--app_uuid'))
+    if moved and tpl.get('active') and int(tpl['active']):
+        # Keep it off while it still holds the old credentials
+        identity += ['--active', '0']
+        if '--active' not in schedule:
+            schedule += ['--active', '1']
+    if identity:
+        run_cli(module, update + identity)
+    assign_credentials(module, tpl['id'])
+    if schedule:
+        run_cli(module, update + schedule)
+
+
 def run_module():
     module_args = dict(
         state=dict(type='str', required=True, choices=['present', 'absent', 'get']),
@@ -298,11 +322,19 @@ def run_module():
                         changed = True
 
             # Prefer app_uuid over app_id if provided
-            # run-template:get may not report app_uuid; the name identifies the template then
             if module.params.get('app_uuid'):
-                if tpl.get('app_uuid') and module.params['app_uuid'] != tpl.get('app_uuid'):
-                    update_args += ['--app_uuid', module.params['app_uuid']]
-                    changed = True
+                if tpl.get('app_uuid'):
+                    if module.params['app_uuid'] != tpl['app_uuid']:
+                        update_args += ['--app_uuid', module.params['app_uuid']]
+                        changed = True
+                else:
+                    # run-template:get does not report app_uuid: compare application IDs
+                    app = run_cli(module, ['application:get', '--uuid', module.params['app_uuid']])
+                    if not isinstance(app, dict) or not app.get('id'):
+                        module.fail_json(msg=f"Application {module.params['app_uuid']} not found")
+                    if str(app['id']) != str(tpl.get('app_id')):
+                        update_args += ['--app_id', str(app['id'])]
+                        changed = True
             elif module.params.get('app_id'):
                 if str(module.params['app_id']) != str(tpl.get('app_id')):
                     update_args += ['--app_id', str(module.params['app_id'])]
@@ -322,10 +354,10 @@ def run_module():
                 result['runtemplate'] = tpl
                 module.exit_json(**result)
 
-            # Credentials first: activation lets the scheduler snapshot the job environment
             if want_credentials(module):
-                assign_credentials(module, tpl['id'])
-            run_cli(module, update_args)
+                apply_update_with_credentials(module, tpl, update_args[3:])
+            else:
+                run_cli(module, update_args)
             latest = run_cli(module, ['run-template:get', '--id', str(tpl['id'])])
             result['changed'] = True
             result['runtemplate'] = latest
