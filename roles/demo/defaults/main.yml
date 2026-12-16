@@ -52,6 +52,8 @@ demo_postfix_settings:
   relay_transport: "error:demo host does not send mail"
   virtual_alias_maps: "regexp:/etc/postfix/demo_catchall"
   home_mailbox: "Maildir/"
+  message_size_limit: 52428800  # reminders carry PDF attachments
+  virtual_mailbox_limit: 52428800
   smtpd_tls_security_level: none
 
 # AbraFlexi apps that fail on every scheduled run: they need a document or item ID,
